@@ -1,0 +1,22 @@
+# Codex CLI MCP server entry for the COMSOL MCP server.
+#
+# Where: %USERPROFILE%\.codex\config.toml  (or $CODEX_HOME/config.toml).
+# Merge the two tables below into the existing file. On another machine adjust
+# command / PYTHONPATH / COMSOL_MCP_WORKDIR / COMSOL_MCP_COMSOL_ROOT.
+#
+# Codex requires the env vars to be explicit because it starts the server in a
+# clean environment without the repository's PYTHONPATH.
+
+[mcp_servers.comsol]
+command = "python"
+args = ["-m", "comsol_mcp", "--transport", "stdio"]
+startup_timeout_sec = 180
+tool_timeout_sec = 600
+
+[mcp_servers.comsol.env]
+PYTHONPATH = "\\\\path\\to\\comsol-mcp\\src"
+PYTHONIOENCODING = "utf-8"
+COMSOL_MCP_WORKDIR = "\\\\path\\to\\comsol-mcp\\comsol_workspace"
+COMSOL_MCP_COMSOL_ROOT = "C:\\Program Files\\COMSOL\\COMSOL64"
+COMSOL_MCP_AUTOSTART = "1"
+COMSOL_MCP_LOG_LEVEL = "INFO"

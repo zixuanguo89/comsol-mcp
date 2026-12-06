@@ -1,0 +1,1 @@
+[{"type":"PlotGroup3D","id":"pg","descr":"3D_plot_group"},{"type":"PlotGroup2D","id":"pg","descr":"2D_plot_group"},{"type":"PlotGroup1D","id":"pg","descr":"1D_plot_group"},{"type":"PolarGroup","id":"pg","descr":"Polar_plot_group"},{"type":"SmithGroup","id":"pg","descr":"Smith_plot_group"}]

@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.venv/
+comsol_workspace/
+.dev/
+*.mph
+*.log
+*.avi
+*.webm
+*.mp4
+*.gif
+tests/live/__pycache__/

@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "comsol": {
+      "command": "python",
+      "args": ["-m", "comsol_mcp", "--transport", "stdio"],
+      "env": {
+        "PYTHONPATH": "\\\\path\\to\\comsol-mcp\\src",
+        "PYTHONIOENCODING": "utf-8",
+        "COMSOL_MCP_WORKDIR": "\\\\path\\to\\comsol-mcp\\comsol_workspace",
+        "COMSOL_MCP_COMSOL_ROOT": "C:\\Program Files\\COMSOL\\COMSOL64",
+        "COMSOL_MCP_AUTOSTART": "1",
+        "COMSOL_MCP_LOG_LEVEL": "INFO"
+      }
+    }
+  }
+}
