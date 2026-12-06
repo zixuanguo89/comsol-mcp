@@ -14,6 +14,7 @@ either ``python tests/unit/test_knowledge.py`` or ``pytest tests/unit/test_knowl
 from __future__ import annotations
 
 import json
+import os
 import sys
 import time
 import traceback
@@ -28,6 +29,37 @@ except Exception:
 
 from comsol_mcp.core import knowledge, model_library  # noqa: E402
 from comsol_mcp.tools import knowledge_tools, library_tools  # noqa: E402
+
+
+def _comsol_root() -> Path | None:
+    """Locate a local COMSOL installation; tests that need its files skip without one."""
+    candidates = [
+        os.environ.get("COMSOL_MCP_COMSOL_ROOT"),
+        os.environ.get("COMSOL_ROOT"),
+        r"C:\Program Files\COMSOL\COMSOL64",
+        r"C:\Program Files\COMSOL\COMSOL63",
+        r"C:\Program Files\COMSOL\COMSOL62",
+    ]
+    for candidate in candidates:
+        if not candidate:
+            continue
+        root = Path(candidate)
+        if (root / "Multiphysics").is_dir() or root.is_dir():
+            return root
+    return None
+
+
+COMSOL_ROOT = _comsol_root()
+HAS_COMSOL_INSTALL = COMSOL_ROOT is not None
+
+
+def _skip_without_comsol() -> None:
+    if not HAS_COMSOL_INSTALL:
+        try:
+            import pytest
+            pytest.skip("requires a local COMSOL installation (documents/models)")
+        except ImportError:  # pragma: no cover - plain script mode
+            raise SystemExit("SKIP: requires a local COMSOL installation")
 
 GUIDE_NAMES = [
     "getting_started", "workflow_overview", "geometry_guide", "physics_guide",
@@ -147,6 +179,7 @@ def test_guides_search() -> None:
 
 
 def test_help_search() -> None:
+    _skip_without_comsol()
     root = model_library.doc_root()
     assert root is not None and root.is_dir(), "COMSOL HTML documentation not found"
     tools = _tools()
@@ -210,15 +243,19 @@ def test_catalog_size_and_integrity() -> None:
     models = library._models  # noqa: SLF001 - read-only verification
     assert len({entry["id"] for entry in models}) == len(models), "duplicate ids"
     assert all(entry["path"].lower().endswith(".mph") for entry in models)
-    # Every curated test-case model exists on disk (they are the canonical examples).
-    curated = [entry for entry in models if entry.get("tags")]
-    assert len(curated) == 41
-    for entry in curated:
-        assert Path(entry["path"]).is_file(), f"missing curated model file: {entry['path']}"
-        assert entry.get("dimension") in ("1D", "2D", "3D"), entry["id"]
-    # A sample of the rest must also resolve.
-    missing = [entry["id"] for entry in models[::100] if not Path(entry["path"]).is_file()]
-    assert not missing, f"catalog paths missing: {missing[:5]}"
+    if HAS_COMSOL_INSTALL:
+        # Every curated test-case model exists on disk (they are the canonical examples).
+        curated = [entry for entry in models if entry.get("tags")]
+        assert len(curated) == 41
+        for entry in curated:
+            assert Path(entry["path"]).is_file(), f"missing curated model file: {entry['path']}"
+            assert entry.get("dimension") in ("1D", "2D", "3D"), entry["id"]
+        # A sample of the rest must also resolve.
+        missing = [entry["id"] for entry in models[::100] if not Path(entry["path"]).is_file()]
+        assert not missing, f"catalog paths missing: {missing[:5]}"
+    else:
+        # Without a COMSOL installation the catalog is still structurally valid.
+        assert len([entry for entry in models if entry.get("tags")]) == 41
     # Dimension inference covered nearly all models.
     known_dims = sum(1 for entry in models if entry.get("dimension") in ("1D", "2D", "3D"))
     assert known_dims / len(models) > 0.85, known_dims
@@ -319,6 +356,7 @@ def test_library_list_filters() -> None:
 
 
 def test_library_describe_heat_slab() -> None:
+    _skip_without_comsol()
     tools = _tools()
     payload = _json(tools["library_describe"], "heat_conduction_in_slab")
     assert payload["ok"] is True, payload

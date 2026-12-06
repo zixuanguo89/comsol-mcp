@@ -1,0 +1,19 @@
+NOTICE
+======
+
+comsol-mcp is an independent open-source project. It is not affiliated with,
+endorsed by, or sponsored by COMSOL AB.
+
+COMSOL, COMSOL Multiphysics and related names are trademarks or registered
+trademarks of COMSOL AB. This project talks to a locally installed COMSOL
+Multiphysics installation through its public Java API; it does not distribute
+COMSOL software, model files, documentation or other COMSOL proprietary
+material. Using this project requires a valid COMSOL Multiphysics licence.
+
+The shipped type catalogs and model-library index contain only factual
+metadata (type names, descriptions, file paths and model titles) extracted at
+build time from the user's own COMSOL installation, for interoperability
+purposes. They contain no COMSOL binaries or documentation text.
+
+Third-party Python packages used at runtime (mph, JPype, mcp, numpy, Pillow,
+optional imageio/imageio-ffmpeg) are distributed under their own licences.

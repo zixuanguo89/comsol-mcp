@@ -28,6 +28,7 @@ ROOT = Path(__file__).resolve().parents[1]
 INCLUDE = [
     "README.md",
     "LICENSE",
+    "NOTICE",
     "CONTRIBUTING.md",
     "pyproject.toml",
     "install.ps1",
@@ -169,9 +170,19 @@ def main() -> int:
     out = Path(args.out).resolve()
 
     if not args.check:
+        # Preserve the published git repository (.git) across rebuilds so each
+        # release update is a normal commit on top of the previous one.
+        git_dir = out / ".git"
+        stash = out.parent / (out.name + ".git-stash")
+        if git_dir.exists():
+            if stash.exists():
+                shutil.rmtree(stash)
+            git_dir.rename(stash)
         if out.exists():
             shutil.rmtree(out)
         out.mkdir(parents=True, exist_ok=True)
+        if stash.exists():
+            stash.rename(out / ".git")
         for name in INCLUDE:
             source = ROOT / name
             if not source.exists():

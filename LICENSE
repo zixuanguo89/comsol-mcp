@@ -19,9 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
-NOTICE: COMSOL, COMSOL Multiphysics and related names are trademarks of
-COMSOL AB. This project is an independent open-source integration and is not
-affiliated with, endorsed by, or sponsored by COMSOL AB. It requires a valid
-local COMSOL Multiphysics installation and licence; it does not distribute
-COMSOL software, model files, or documentation.
