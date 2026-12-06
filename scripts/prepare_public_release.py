@@ -33,6 +33,7 @@ INCLUDE = [
     "pyproject.toml",
     "install.ps1",
     ".gitignore",
+    ".gitattributes",
     ".github",
     "src",
     "tests",

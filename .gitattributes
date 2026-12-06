@@ -1,0 +1,18 @@
+# Normalize line endings for cross-platform checkouts
+* text=auto eol=lf
+
+# Windows entry points keep CRLF
+*.ps1 text eol=crlf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# Binary assets
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.pdf binary
+*.mph binary
+*.mp4 binary
+*.webm binary
+*.avi binary
