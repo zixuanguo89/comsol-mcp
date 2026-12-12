@@ -478,6 +478,73 @@ def add_plot_feature(model: Any, plotgroup: str, feature_type: str, *,
     }
 
 
+def set_plot_selection(model: Any, plotgroup: str, feature: str, *,
+                       entities: Any = None, named: str | None = None,
+                       all_entities: bool = False) -> dict:
+    """Restrict a plot feature to a set of geometric entities.
+
+    Plot features default to "all entities", which makes an outer surface hide
+    everything inside it.  Setting the selection explicitly is what lets a 3D
+    plot show, e.g., only the funnel wall while the surrounding volume stays
+    semi-transparent.
+
+    Args:
+        model: MPh model or raw COMSOL Java model.
+        plotgroup: plot group tag.
+        feature: plot feature tag inside the group.
+        entities: explicit entity numbers (1-based).
+        named: tag of a component-level named selection.
+        all_entities: select every entity (COMSOL default).
+
+    Returns:
+        ``{"plotgroup", "feature", "selection", "named", "all"}``.
+    """
+    from .jutil import jcast
+
+    node = get_plot_feature(model, plotgroup, feature)
+    try:
+        selection = node.selection()
+    except Exception as exc:
+        raise translate(exc, context=f"Reading selection of plot feature '{feature}'") from exc
+    applied: dict[str, Any] = {"plotgroup": plotgroup, "feature": feature,
+                               "selection": None, "named": named,
+                               "all": bool(all_entities)}
+    if all_entities:
+        try:
+            selection.all()
+            applied["selection"] = "all"
+            return applied
+        except Exception as exc:
+            raise translate(exc, context=f"Selecting all entities of '{feature}'") from exc
+    if named:
+        for call in (lambda: selection.named(str(named)),
+                     lambda: selection.set(str(named))):
+            try:
+                call()
+                applied["selection"] = "named"
+                return applied
+            except Exception:
+                continue
+        raise ComsolMCPError(
+            f"Could not apply named selection '{named}' to plot feature '{feature}'.",
+            hint="Create it with selection_create, then pass its tag.",
+            code="selection_error")
+    if entities is not None:
+        ids = [int(e) for e in entities]
+        if not ids:
+            raise ComsolMCPError(
+                "Empty entity list for a plot selection.",
+                hint="Pass at least one entity number (geom_entity_info lists them).",
+                code="empty_selection")
+        try:
+            selection.set(jcast(ids))
+            applied["selection"] = ids
+            return applied
+        except Exception as exc:
+            raise translate(exc, context=f"Setting selection of plot feature '{feature}'") from exc
+    return applied
+
+
 def remove_plot_feature(model: Any, plotgroup: str, feature: str) -> dict:
     """Remove one plot feature (or nested attribute) from a plot group."""
     group = get_plot_group(model, plotgroup)

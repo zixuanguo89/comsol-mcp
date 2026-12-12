@@ -9,19 +9,23 @@ from .common import App, add_tool, dumps, ok, run_tool
 
 def register(server, app: App) -> None:
     def model_create(name: str | None = None, dimension: int = 3,
-                     component: str = "comp1", geometry: str = "geom1") -> str:
+                     component: str = "comp1", geometry: str = "geom1",
+                     axisymmetric: bool = False) -> str:
         """Create a new empty COMSOL model with a component and a geometry sequence.
 
         Args:
             name: model name (None = automatic "Model N").
-            dimension: geometry dimension: 3 (3D), 2 (2D), 1 (1D), or 2 with
-                ``dimension=2`` plus axisymmetric handled by physics setup.
+            dimension: geometry dimension: 3 (3D), 2 (2D) or 1 (1D).
             component: component tag (default comp1).
             geometry: geometry sequence tag (default geom1).
+            axisymmetric: mark a 2D geometry as axisymmetric (r-z formulation,
+                the r=0 edge is the symmetry axis).  Use this instead of creating
+                a second geometry when the model is 2D axisymmetric.
         """
-        return run_tool(lambda: {"model": app.models.create(name, dimension=dimension,
-                                                            component=component, geometry=geometry),
-                                 "models": app.models.list(), "current": app.models.current_name()},
+        return run_tool(lambda: {"model": app.models.create(
+                                     name, dimension=dimension, component=component,
+                                     geometry=geometry, axisymmetric=axisymmetric),
+                                 "models": app.models.sync_from_client(), "current": app.models.current_name()},
                         context="model_create")
 
     def model_load(path: str, name: str | None = None) -> str:

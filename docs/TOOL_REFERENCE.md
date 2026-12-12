@@ -1,7 +1,7 @@
 # COMSOL MCP 工具参考 / Tool Reference
 
-> 自动生成 / generated: 2026-12-06 11:23:52 +0800
-> 工具总数 / total tools: **274**
+> 自动生成 / generated: 2026-12-09 15:26:53 +0800
+> 工具总数 / total tools: **275**
 > 生成器 / generator: `python scripts/gen_tool_reference.py`
 > 机器可读 / JSON: [`tool_reference.json`](tool_reference.json)
 
@@ -30,7 +30,7 @@ Tip: call `comsol_capabilities` first, and `docs_workflow(goal=...)` when unsure
 | 7 | 网格 Mesh | 22 | `mesh_add_feature`, `mesh_auto_size`, `mesh_boundary_layers`, `mesh_build` … |
 | 8 | 求解 Study & solver | 34 | `solution_info`, `solution_list`, `solution_remove`, `solution_select` … |
 | 9 | 结果 Results | 27 | `dataset_create`, `dataset_info`, `dataset_list`, `dataset_remove` … |
-| 10 | 绘图与可视化 Plots & visualization | 15 | `plot_add_feature`, `plot_attach_dataset`, `plot_export_image`, `plot_export_plot_data` … |
+| 10 | 绘图与可视化 Plots & visualization | 16 | `plot_add_feature`, `plot_attach_dataset`, `plot_export_image`, `plot_export_plot_data` … |
 | 11 | 动画与媒体 Animation & media | 16 | `anim_add_title`, `anim_combine`, `anim_convert`, `anim_create` … |
 | 12 | 导出 Export | 9 | `export_geometry`, `export_list`, `export_mesh`, `export_model_file` … |
 | 13 | 报告 Report | 5 | `report_add_content`, `report_add_section`, `report_create`, `report_generate` … |
@@ -50,7 +50,7 @@ Tip: call `comsol_capabilities` first, and `docs_workflow(goal=...)` when unsure
 | `comsol_capabilities` | Server capabilities: session state, licensed modules, catalogs, settings. | — |
 | `health_check` | Check Python packages, COMSOL installation, license and workspace readiness. | — |
 | `model_clone` | Clone a model under a new name (saved/loaded through a temporary file). | `model: str\|None`=None `new_name: str\|None`=None |
-| `model_create` | Create a new empty COMSOL model with a component and a geometry sequence. | `name: str\|None`=None `dimension: int`=3 `component: str`="comp1" `geometry: str`="geom1" |
+| `model_create` | Create a new empty COMSOL model with a component and a geometry sequence. | `name: str\|None`=None `dimension: int`=3 `component: str`="comp1" `geometry: str`="geom1" `axisymmetric: bool`=false |
 | `model_describe` | Describe a model: components, physics, materials, meshes, studies, results. | `model: str\|None`=None |
 | `model_list` | List all models currently loaded in COMSOL and mark the current one. | — |
 | `model_load` | Load a .mph model file into COMSOL. | `path*: str` `name: str\|None`=None |
@@ -156,7 +156,7 @@ Tip: call `comsol_capabilities` first, and `docs_workflow(goal=...)` when unsure
 
 | 工具 / Tool | 说明 / Summary | 主要参数 / Parameters |
 |---|---|---|
-| `phys_add` | Add a physics interface to a component (e.g. HeatTransfer, SolidMechanics). | `type*: str` `tag: str\|None`=None `label: str\|None`=None `geom: str\|None`=None `component: str\|None`=None `extra_dims: list[str]\|None`=None `model: str\|None`=None |
+| `phys_add` | Add a physics interface or multiphysics interface to a component. | `type*: str` `tag: str\|None`=None `label: str\|None`=None `geom: str\|None`=None `component: str\|None`=None `extra_dims: list[str]\|None`=None `model: str\|None`=None |
 | `phys_add_bc` | Create a boundary/domain condition through a friendly alias. | `interface*: str` `bc*: str` `selection: any`=None `named_selection: str\|None`=None `all_entities: bool`=false `properties: dict\|None`=None `tag: str\|None`=None `label: str\|None`=None `entity_dim: int\|None`=None `model: str\|None`=None |
 | `phys_add_feature` | Create a physics feature (boundary condition, domain setting, ...). | `interface*: str` `feature_type*: str` `tag: str\|None`=None `label: str\|None`=None `entity_dim: int\|None`=None `selection: any`=None `named_selection: str\|None`=None `all_entities: bool`=false `properties: dict\|None`=None `parent: str\|None`=None `model: str\|None`=None |
 | `phys_feature_types` | List the feature types COMSOL allows inside a physics interface. | `interface*: str` `dimension: any`=None `query: str\|None`=None `limit: int`=500 |
@@ -296,7 +296,7 @@ Tip: call `comsol_capabilities` first, and `docs_workflow(goal=...)` when unsure
 
 ## 10. 绘图与可视化 Plots & visualization
 
-共 15 个工具 / 15 tools.
+共 16 个工具 / 16 tools.
 
 | 工具 / Tool | 说明 / Summary | 主要参数 / Parameters |
 |---|---|---|
@@ -312,6 +312,7 @@ Tip: call `comsol_capabilities` first, and `docs_workflow(goal=...)` when unsure
 | `plot_remove` | Remove a plot group entirely, or one plot feature/attribute. | `plotgroup*: str` `feature: str\|None`=None `model: str\|None`=None |
 | `plot_run` | Render a plot group (or a single plot feature) and report timing. | `plotgroup*: str` `feature: str\|None`=None `model: str\|None`=None |
 | `plot_set_properties` | Set properties on a plot group or on one of its plot features. | `plotgroup*: str` `properties*: dict` `feature: str\|None`=None `model: str\|None`=None |
+| `plot_set_selection` | Restrict a plot feature to specific geometry entities. | `plotgroup*: str` `feature*: str` `entities: list[int]\|None`=None `named: str\|None`=None `all_entities: bool`=false `model: str\|None`=None |
 | `plot_types` | List valid plot group types, plot feature types and quick-plot aliases. | — |
 | `visual_view_animation` | Display sampled frames of a COMSOL animation (GIF/MP4/AVI/WebM) as a filmstrip. | `path*: str` `frames: int`=6 `max_width: int`=900 |
 | `visual_view_image` | Display an exported COMSOL image inline (PNG/JPEG/BMP/GIF/WebP). | `path*: str` `max_width: int`=1400 |

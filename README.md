@@ -6,7 +6,11 @@
 [![CI](https://github.com/zixuanguo89/comsol-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/zixuanguo89/comsol-mcp/actions/workflows/ci.yml)
 [![GitHub stars](https://img.shields.io/github/stars/zixuanguo89/comsol-mcp?style=social)](https://github.com/zixuanguo89/comsol-mcp)
 
-> GitHub: <https://github.com/zixuanguo89/comsol-mcp> · 274 tools · tested against real COMSOL 6.4
+> **v1.1.0 · [精简模式使用指南](docs/COMPACT.md)**
+> 设置 `COMSOL_MCP_TOOL_PROFILE=compact`，通过 5 个入口按需查询工具、分批执行及分页读取结果。默认仍为 `full`，旧脚本可继续直接调用原工具。
+> Set `COMSOL_MCP_TOOL_PROFILE=compact` for on-demand discovery, batched operations and paged results. The default full profile remains available.
+
+> GitHub: <https://github.com/zixuanguo89/comsol-mcp> · 275 tools · tested against real COMSOL 6.4
 
 **目前功能最全面的 COMSOL Multiphysics MCP 服务器** —— 让 AI agent 直接建模、求解、
 评估、绘图、动画、导出、写报告，并复用 COMSOL 官方应用库。
@@ -16,7 +20,7 @@ evaluate, plot, animate, export, report and reuse the official application libra
 all through the Model Context Protocol.
 
 ```text
-274 个工具 / tools   ·   949 个物理场接口 / physics interfaces   ·   7,343 个物理场特征类型
+275 个工具 / tools   ·   949 个物理场接口 / physics interfaces   ·   7,343 个物理场特征类型
 97 个 3D 几何特征   ·   51 个 3D 网格特征   ·   81 个研究类型   ·   121 种绘图特征   ·   86 种求解器特征
 2,081 个官方应用库模型   ·   3,141 种材料 / 19 个材料库   ·   13 篇内置建模指南   ·   已验证 COMSOL 6.4 (build 293)
 ```
@@ -47,7 +51,7 @@ all through the Model Context Protocol.
 ## 1. 为什么是"最全面"的 COMSOL MCP
 
 大多数 COMSOL 自动化工具只覆盖"建模"或"求解"的某个切片。本项目把**整个 COMSOL
-工作流**做成 274 个 MCP 工具，并解决了让 AI agent 真正可用的三个核心问题：
+工作流**做成 275 个 MCP 工具，并解决了让 AI agent 真正可用的三个核心问题：
 
 1. **完整覆盖** —— 几何、材料、物理场、多物理场耦合、网格、研究/求解器、
    结果评估、绘图、动画/视频、数据导出、报告、模型库、知识库、后台任务全部覆盖；
@@ -92,11 +96,11 @@ all through the Model Context Protocol.
 | **类型目录 / Catalogs** | 7 | 物理场接口/特征、几何、网格、研究、绘图特征、数值/数据集/导出/求解器类型查询（离线，无需 COMSOL） | `catalog_physics_interfaces` `catalog_physics_features` `catalog_plot_features` `catalog_types` |
 | **MCP 集成 / Integration** | — | stdio / HTTP(streamable-http) 传输；`comsol://` 只读资源（状态/模型/参数/目录/工作区）；服务器 instructions；DeepSeek Harness、Claude Desktop、Codex、opencode、Cursor/Cline 配置示例 | `comsol://status` `comsol://model/{name}/tree` `docs/DSH_INTEGRATION.md` |
 
-合计 274 个 MCP 工具 + 4 个 `comsol://` 资源 + 2 个资源模板（以 `--check` 为准）。
+合计 275 个 MCP 工具 + 4 个 `comsol://` 资源 + 2 个资源模板（以 `--check` 为准）。
 
 > **上下文预算 / Context budget**：客户端上下文有限时可设
 > `COMSOL_MCP_TOOL_PROFILE=minimal`，只暴露 **166 个核心工具**（覆盖完整的日常
-> 建模→求解→结果→绘图→动画流程）；默认 `full` 暴露全部 274 个。也可以用
+> 建模→求解→结果→绘图→动画流程）；默认 `full` 暴露全部 275 个。也可以用
 > `COMSOL_MCP_TOOL_ALLOW` / `COMSOL_MCP_TOOL_DENY` 自定义白/黑名单。
 
 ## 3. 架构 / Architecture
@@ -105,7 +109,7 @@ all through the Model Context Protocol.
 ┌──────────────────────────┐   MCP (stdio / HTTP)   ┌──────────────────────────────┐
 │ MCP client                │ <────────────────────> │ comsol-mcp 服务器进程          │
 │ DSH / Claude / Codex /…   │                        │  MCPServer (mcp>=2)           │
-└──────────────────────────┘                        │  ├── 274 tools (自动发现)      │
+└──────────────────────────┘                        │  ├── 275 tools (自动发现)      │
                                                     │  ├── comsol:// resources     │
                                                     │  ├── 类型目录 / 知识库 / 模型库 │
                                                     │  └── App                     │
@@ -185,7 +189,7 @@ $env:PYTHONPATH = "\\path\to\comsol-mcp\src"
 & "python" -m comsol_mcp --check
 ```
 
-输出 `{"ok": true, "tool_count": 274, "tools": [...], "settings": {...}, "catalogs": {...}}`
+输出 `{"ok": true, "tool_count": 275, "tools": [...], "settings": {...}, "catalogs": {...}}`
 即成功（不需要 COMSOL 许可证）。打包回归测试：
 
 ```powershell
@@ -306,7 +310,7 @@ DSH 通过随安装分发的 `@deepseek-ai/dsh-mcp-client` 插件接入 MCP 服�
 * 通常需重启 DSH 生效；本次 Desktop 运行中保存补丁后已热加载成功（详见
   [`docs/DSH_INTEGRATION.md`](docs/DSH_INTEGRATION.md) 的验证证据与回滚方法）。
 * ⚠️ **重启提示**：DSH 里正在运行的 MCP 子进程是**启动那一刻的模块快照**。
-  仓库后续新增/修改的工具（例如新增的 `catalog_plot_features`，当前共 274 个）
+  仓库后续新增/修改的工具（例如新增的 `catalog_plot_features`，当前共 275 个）
   以及服务器 instructions 的更新，需要**重启 DSH**（或让 MCP 客户端重连）后
   才会出现在新的工具列表中；当前运行中的旧快照仍按 273 个工具工作。
 
@@ -328,7 +332,7 @@ DSH 通过随安装分发的 `@deepseek-ai/dsh-mcp-client` 插件接入 MCP 服�
 | `COMSOL_MCP_ARTIFACT_ROOT` / `COMSOL_MCP_MODEL_ROOT` | 工作区子目录 | 产物 / 模型目录 |
 | `COMSOL_MCP_LOG_LEVEL` / `COMSOL_MCP_LOG_FILE` | `INFO` / `<workdir>\logs\...` | 日志 |
 | `COMSOL_MCP_MAX_OUTPUT_ITEMS` | 400 | 返回列表上限 |
-| `COMSOL_MCP_TOOL_PROFILE` | `full` | `full`（全部 274 个）、`minimal`（166 个核心工具，节省客户端上下文）或 `custom` |
+| `COMSOL_MCP_TOOL_PROFILE` | `full` | `full`（全部 275 个）、`compact`（5 个入口）、`minimal`（166 个核心工具，节省客户端上下文）或 `custom` |
 | `COMSOL_MCP_TOOL_ALLOW` / `COMSOL_MCP_TOOL_DENY` | 空 | 逗号分隔的工具名/前缀白/黑名单（如 `COMSOL_MCP_TOOL_DENY=java_eval` 禁用逃生舱口） |
 | `COMSOL_MCP_ALLOW_EVAL` | `1` | 设为 `0`/`false` 禁用 `java_eval`（推荐在共享环境关闭） |
 | `COMSOL_MCP_DOC_ROOT` | 自动探测 | 离线 COMSOL HTML 文档根目录（`docs_search(scope="help")` 用） |
@@ -416,7 +420,7 @@ $env:PYTHONPATH = "\\path\to\comsol-mcp\src"
 
 | 文档 | 内容 |
 |---|---|
-| [`docs/TOOL_REFERENCE.md`](docs/TOOL_REFERENCE.md) | **自动生成**的 274 个工具完整参考（描述 + 参数 + 必填项 + JSON Schema 文件） |
+| [`docs/TOOL_REFERENCE.md`](docs/TOOL_REFERENCE.md) | **自动生成**的 275 个工具完整参考（描述 + 参数 + 必填项 + JSON Schema 文件） |
 | [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) | 逐步使用指南：首个模型、求解、结果、动画、报告、模型库、最佳实践 |
 | [`docs/DSH_INTEGRATION.md`](docs/DSH_INTEGRATION.md) | DeepSeek Harness 精确配置、验证证据、重启/回滚、排障 |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | 架构、线程模型、持久化、扩展方式 |
@@ -449,7 +453,7 @@ license is still required.
 ## English summary
 
 **comsol-mcp** is the most comprehensive MCP server for COMSOL Multiphysics: it
-exposes the whole modelling workflow as **274 MCP tools** over stdio or
+exposes the whole modelling workflow as **275 MCP tools** over stdio or
 streamable HTTP, so an AI agent can build geometry, assign materials, add
 physics and multiphysics couplings, mesh, solve stationary/transient/
 eigenfrequency/frequency/parametric studies, evaluate results, render plots
@@ -469,7 +473,7 @@ library — all driving a locally installed COMSOL 6.4 through its Java API
   study types, 121 plot feature types, 86 solver feature types, 64 dataset
   types, 33 numerical evaluation types — shipped offline.
 - Context budget: `COMSOL_MCP_TOOL_PROFILE=minimal` exposes a 166-tool
-  everyday subset; the default `full` profile exposes all 274 tools.
+  everyday subset; the default `full` profile exposes all 275 tools.
 - Offline indexes: 2,081 official application-library models and 19 material
   libraries with 3,141 materials; 13 curated modelling guides; searchable
   installed COMSOL HTML documentation.
@@ -503,7 +507,7 @@ generic) and `docs/DSH_INTEGRATION.md` for DeepSeek Harness. Use absolute
 paths and pass `PYTHONPATH` / `COMSOL_MCP_WORKDIR` explicitly in the client's
 `env` block, because MCP clients start the server in a cleaned environment.
 
-**Documentation**: `docs/TOOL_REFERENCE.md` (all 274 tools with schemas),
+**Documentation**: `docs/TOOL_REFERENCE.md` (all 275 tools with schemas),
 `docs/USER_GUIDE.md` (worked examples), `docs/ARCHITECTURE.md`,
 `docs/DEVELOPMENT.md`, `docs/DSH_INTEGRATION.md`,
 `docs/TEST_PLAN.md` + `docs/TEST_REPORT.md` (acceptance and QA evidence) and

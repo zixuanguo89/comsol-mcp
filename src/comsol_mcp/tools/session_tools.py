@@ -27,7 +27,17 @@ def register(server, app: App) -> None:
             port: TCP port the COMSOL server listens on (default COMSOL port is 2036).
             host: hostname or IP of the server (default localhost).
         """
-        return run_tool(lambda: app.session.connect(port, host), context="session_connect")
+        def attach():
+            if app.session.connected():
+                client = app.session.client
+                if client.port != port or (host and host != client.host):
+                    return {"ok": False, "error": "Already connected. Save work before switching servers."}
+            else:
+                app.session.connect(port, host)
+                app.models.reset_registry()
+            return {"port": port, "models": app.models.sync_from_client(),
+                    "current": app.models.current_name()}
+        return run_tool(attach, context="session_connect")
 
     def session_status() -> str:
         """Return COMSOL session state, version, licensed modules and loaded models."""

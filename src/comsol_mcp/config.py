@@ -93,7 +93,7 @@ class Settings:
     default_image_height: int = 900
     animation_fps: int = 12
     ffmpeg_path: str = ""
-    tool_profile: str = "full"           # full | minimal | custom
+    tool_profile: str = "full"           # full | compact | minimal | custom
     tool_allow: list = field(default_factory=list)  # custom profile: exact names or prefixes
     tool_deny: list = field(default_factory=list)
 

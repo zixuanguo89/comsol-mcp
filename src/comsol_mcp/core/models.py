@@ -9,6 +9,7 @@ they were saved, therefore a restart clears the registry.
 from __future__ import annotations
 
 import time
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -117,26 +118,40 @@ class ModelManager:
         client = self.session.client
         if client is None:
             return self.list()
-        try:
-            for model in client.models():
-                tag = str(model.java.tag())
-                if any(r["tag"] == tag for r in self._records.values()):
-                    continue
-                self._register(model, name=model.name())
-        except Exception:
-            pass
+        # Only reconcile a complete listing. Never rename a Desktop model on read.
+        live = {str(m.java.tag()): m for m in client.models()}
+        previous = {r["tag"]: r for r in self._records.values()}
+        current = self._records.get(self._current, {}).get("tag")
+        records = {}
+        for tag, model in live.items():
+            label = model.name() or tag
+            name = label
+            i = 2
+            while name in records or (name in live and name != tag):
+                name = f"{label} {i}"
+                i += 1
+            old = previous.get(tag, {"created": time.time(), "source": None})
+            records[name] = dict(old, name=name, model=model, tag=tag)
+        self._records = records
+        self._current = next((n for n, r in records.items() if r["tag"] == current), None)
+        if len(records) == 1:
+            self._current = next(iter(records))
         return self.list()
 
     # ------------------------------------------------------------------
     # Mutations
     # ------------------------------------------------------------------
     def create(self, name: str | None = None, *, dimension: int | None = 3,
-               component: str = "comp1", geometry: str = "geom1") -> dict:
+               component: str = "comp1", geometry: str = "geom1",
+               axisymmetric: bool = False) -> dict:
         client = self._client()
         model = client.create(name or "Model")
         if dimension:
             comp = model.java.component().create(component, True)
-            comp.geom().create(geometry, int(dimension))
+            geom = comp.geom().create(geometry, int(dimension))
+            if axisymmetric:
+                # 2D axisymmetric formulation: the r=0 edge becomes the symmetry axis
+                geom.axisymmetric(True)
         record = self._register(model, name=name)
         return {**self._public(record), "current": True}
 
@@ -171,7 +186,7 @@ class ModelManager:
     def snapshot(self, ref: str | None = None, tag: str | None = None) -> str:
         record = self.resolve(ref)
         settings = global_settings()
-        stamp = time.strftime("%Y%m%d_%H%M%S_%f")
+        stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
         safe = record["name"].replace(" ", "_")
         path = Path(settings.scratch_root) / "snapshots" / safe / f"{tag or stamp}.mph"
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -183,7 +198,7 @@ class ModelManager:
         """Clone a model through a temporary save/load (robust across clientapi versions)."""
         record = self.resolve(ref)
         settings = global_settings()
-        tmp = Path(settings.scratch_root) / "clones" / f"clone_{time.strftime('%Y%m%d_%H%M%S_%f')}.mph"
+        tmp = Path(settings.scratch_root) / "clones" / f"clone_{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}.mph"
         tmp.parent.mkdir(parents=True, exist_ok=True)
         record["model"].java.save(str(tmp))
         client = self._client()

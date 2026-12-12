@@ -14,7 +14,7 @@ from .config import Settings, load_settings
 from . import tools as tools_package
 from .tools.common import App, init_app
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 SERVER_NAME = "comsol-mcp"
 _SKIP_MODULES = {"common"}
 
@@ -129,7 +129,11 @@ def build_server(settings: Settings | None = None) -> MCPServer:
     )
     for module in _tool_modules():
         module.register(server, app)
-    _apply_tool_profile(server, settings)
+    if settings.tool_profile == "compact":
+        from .compact import expose
+        server = expose(server, settings)
+    else:
+        _apply_tool_profile(server, settings)
     logging.getLogger("comsol_mcp").info("COMSOL MCP server %s ready (%d tools)", VERSION,
                                          _tool_count(server))
     return server

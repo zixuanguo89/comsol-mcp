@@ -26,7 +26,7 @@ from .. import catalog as type_catalog
 from ..core import physics as ph
 from ..core.jutil import jcast, jprops, jstr
 from ..errors import ComsolMCPError
-from .common import App, add_tool, dumps, run_tool
+from .common import App, add_tool, dumps, run_tool, short_exc
 
 
 def register(server, app: App) -> None:
@@ -72,16 +72,20 @@ def register(server, app: App) -> None:
     def phys_add(type: str, tag: str | None = None, label: str | None = None,
                  geom: str | None = None, component: str | None = None,
                  extra_dims: list[str] | None = None, model: str | None = None) -> str:
-        """Add a physics interface to a component (e.g. HeatTransfer, SolidMechanics).
+        """Add a physics interface or multiphysics interface to a component.
 
-        The interface type is validated against the COMSOL 6.4 catalog; an
-        unknown type returns close matches. The target geometry's space
-        dimension is checked as well (e.g. LaminarFlow needs 2D/3D).
+        The type is first looked up in the COMSOL 6.4 catalog (949 interfaces).
+        Types outside the catalog are still attempted, so multiphysics
+        interfaces/couplings that COMSOL only exposes at runtime also work:
+        ``FluidStructureInteraction`` (creates spf + solid + moving mesh),
+        ``NonIsothermalFlow``, ``TwoPhaseFlowPhaseField`` (needs LaminarFlow and
+        PhaseField to exist first), ``TwoPhaseFlowLevelSet``, ...
 
         Args:
             type: catalog interface type, e.g. "HeatTransfer", "SolidMechanics",
                   "LaminarFlow", "Electrostatics", "PressureAcoustics",
-                  "ElectromagneticWavesFrequencyDomain", "DilutedSpecies".
+                  "ElectromagneticWavesFrequencyDomain", "DilutedSpecies",
+                  or a multiphysics interface such as "FluidStructureInteraction".
                   Tag prefixes ("ht") and descriptions are accepted too.
             tag: interface tag (None = catalog default prefix + number, e.g. "ht").
             label: optional display label (e.g. "Heat Transfer in Solids").
@@ -93,18 +97,12 @@ def register(server, app: App) -> None:
         def _run():
             jm = _model_java(model)
             canonical = ph.canonical_interface_type(type)
-            if canonical is None:
-                raise ComsolMCPError(
-                    f"Unknown physics interface type '{type}'.",
-                    hint=("Use phys_interfaces_catalog to search valid types. "
-                          f"Close matches: {ph.suggest_interface_type(str(type))}."),
-                    code="unknown_interface_type",
-                    details={"suggestions": ph.suggest_interface_type(str(type))},
-                )
+            known = canonical is not None
+            candidate = canonical or str(type).strip()
             comp_tag = component or ph.default_component(jm)
             geom_tag = geom or ph.first_geometry(jm, comp_tag)
             space_dim = ph.geometry_space_dim(jm, comp_tag, geom_tag)
-            if not ph.interface_supported_in_dimension(canonical, space_dim):
+            if known and not ph.interface_supported_in_dimension(canonical, space_dim):
                 raise ComsolMCPError(
                     f"Physics interface '{canonical}' is not available in "
                     f"{space_dim}D (geometry '{geom_tag}').",
@@ -117,30 +115,58 @@ def register(server, app: App) -> None:
             container = ph.component_node(jm, comp_tag).physics()
             existing = [jstr(t) for t in container.tags()]
             new_tag = tag or ph.next_tag(
-                existing, ph.interface_tag_prefix(canonical) or canonical[:3].lower())
+                existing, (ph.interface_tag_prefix(canonical) if known else "") or candidate[:3].lower())
             if new_tag in existing:
                 raise ComsolMCPError(
                     f"A physics interface with tag '{new_tag}' already exists.",
                     hint=f"Existing interfaces: {existing}. Use phys_rename or pick another tag.",
                     code="duplicate_tag",
                 )
+            # COMSOL exposes two families of "physics" nodes: real interfaces
+            # (physics().create) and multiphysics couplings that carry their own
+            # dependent variables (multiphysics().create, e.g. TwoPhaseFlowPhaseField).
+            # Try the physics container first, then fall back to multiphysics.
+            created = None
+            created_in = "physics"
+            first_error: Exception | None = None
             try:
                 if extra_dims:
-                    created = container.create(new_tag, canonical, geom_tag,
+                    created = container.create(new_tag, candidate, geom_tag,
                                                jcast([str(dim) for dim in extra_dims]))
                 else:
-                    created = container.create(new_tag, canonical, geom_tag)
+                    created = container.create(new_tag, candidate, geom_tag)
             except Exception as exc:
-                raise ComsolMCPError(
-                    f"COMSOL could not create physics interface '{canonical}': {exc}",
-                    hint=("Check that the interface type is valid for this geometry "
-                          "dimension and that its license is available."),
-                    code="interface_create_failed",
-                ) from exc
+                first_error = exc
+            if created is None:
+                try:
+                    coupling_container = ph.component_node(jm, comp_tag).multiphysics()
+                    coupling_existing = [jstr(t) for t in coupling_container.tags()]
+                    if new_tag in coupling_existing:
+                        raise ComsolMCPError(
+                            f"A multiphysics node with tag '{new_tag}' already exists.",
+                            hint=f"Existing couplings: {coupling_existing}.",
+                            code="duplicate_tag",
+                        )
+                    created = coupling_container.create(new_tag, candidate, geom_tag)
+                    created_in = "multiphysics"
+                except Exception as exc:
+                    raise ComsolMCPError(
+                        f"COMSOL could not create physics interface '{candidate}': "
+                        f"{short_exc(first_error) or exc}",
+                        hint=("Check that the interface type is valid for this geometry "
+                              "dimension and that its license is available. "
+                              f"Close catalog matches: {ph.suggest_interface_type(str(type))}. "
+                              "Multiphysics couplings (TwoPhaseFlowPhaseField, "
+                              "TwoPhaseFlowLevelSet, ...) are created the same way and "
+                              "need their constituent interfaces (LaminarFlow, PhaseField) "
+                              "to exist first."),
+                        code="interface_create_failed",
+                    ) from exc
             if label:
                 created.label(str(label))
             payload = ph.interface_info(jm, comp_tag, new_tag, created)
-            payload["known_type"] = True
+            payload["known_type"] = known
+            payload["created_in"] = created_in
             return payload
         return run_tool(_run, context="phys_add")
 

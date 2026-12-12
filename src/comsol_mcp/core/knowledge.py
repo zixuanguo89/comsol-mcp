@@ -10,7 +10,7 @@ Two complementary knowledge sources are exposed to the MCP client:
 * **Installed help search** -- full-text search over the offline HTML
   documentation shipped with the local COMSOL installation
   (``<COMSOL>/Multiphysics/doc/help/wtpwebapps/ROOT/doc``).  A lightweight
-  in-memory title index is built lazily for the main manual book and a bounded,
+  in-memory filename and model title index is built lazily for the main manual book and a bounded,
   deadline-guarded content scan is used for deeper matches, so a typical query
   answers in well under 3 s.
 
@@ -20,6 +20,7 @@ Nothing in this module starts COMSOL or uses a license.
 from __future__ import annotations
 
 import html
+from concurrent.futures import ThreadPoolExecutor
 import os
 import re
 import threading
@@ -619,7 +620,7 @@ def _classify_help_kind(relative: str) -> str:
 
 
 class _HelpIndex:
-    """Lazy title index + deadline-guarded content scan over the installed HTML help."""
+    """Lazy filename and model title index + deadline-guarded content scan over the installed HTML help."""
 
     CONTENT_BUDGET_S = 2.2
     MAX_CONTENT_FILES = 1600
@@ -654,9 +655,8 @@ class _HelpIndex:
                     continue
                 path = Path(dirpath) / filename
                 relative = str(path.relative_to(root)).replace("\\", "/")
-                title = _html_title(path)
-                if not title:
-                    continue
+                # Filename index is cheap even on a cold Windows file cache.
+                title = path.stem.replace("_", " ")
                 entries.append({
                     "path": path,
                     "path_str": str(path),
@@ -668,6 +668,7 @@ class _HelpIndex:
                 })
         # Model documentation pages: titles come from the model-library catalog.
         try:
+            doc_dirs = {d.name for d in root.iterdir()}
             lib = _model_library().load()
             for entry in lib._models:  # noqa: SLF001 - same package, read-only use
                 code = entry.get("doc_code")
@@ -676,7 +677,7 @@ class _HelpIndex:
                 stem = str(entry.get("id", "")).rsplit("/", 1)[-1]
                 doc_dir = root / f"com.comsol.help.models.{code}.{stem}"
                 page = doc_dir / f"{stem}.html"
-                if not page.is_file():
+                if doc_dir.name not in doc_dirs:
                     continue
                 title = f"Model documentation: {entry.get('title')}"
                 entries.append({
@@ -716,6 +717,12 @@ class _HelpIndex:
             return {"query": query, "scope": "help", "total_hits": 0, "returned": 0,
                     "results": [], "hint": "Pass a non-empty query."}
         entries = self._ensure()
+        # Prioritize the relevant reference family before bounded full-text I/O.
+        families = {"jacobian": "solver", "matrix": "solver", "mesh": "mesh",
+                    "geometry": "geom", "material": "mat", "study": "study",
+                    "plot": "result", "boundary": "physics"}
+        preferred = {families.get(t, t) for t in terms}
+        entries = sorted(entries, key=lambda e: not any(t in e["stem_n"] for t in preferred))
         title_hits: list[dict[str, Any]] = []
         for entry in entries:
             score = 0.0
@@ -727,7 +734,7 @@ class _HelpIndex:
                 elif term in entry["stem_n"]:
                     score += 2.0
                     matched += 1
-            if not matched:
+            if matched != len(terms):
                 continue
             if phrase and phrase in entry["title_n"]:
                 score += 10.0
@@ -737,31 +744,21 @@ class _HelpIndex:
         results: dict[str, dict[str, Any]] = {
             hit["entry"]["path_str"]: hit for hit in title_hits
         }
-        for hit in title_hits:
-            results[hit["entry"]["path_str"]] = hit
         # Deeper content scan (bounded by time) when titles are not enough.
         content_scanned = 0
-        deadline = t0 + self.CONTENT_BUDGET_S
+        deadline = time.perf_counter() + self.CONTENT_BUDGET_S
         need = max(3, min(int(limit or 10), 50))
         if len(results) < need:
-            for entry in entries:
-                if content_scanned >= self.MAX_CONTENT_FILES:
-                    break
-                if time.perf_counter() > deadline:
-                    break
-                key = entry["path_str"]
-                if key in results and results[key]["via"] == "title":
-                    continue
-                text = _html_text(entry["path"])
-                content_scanned += 1
-                if not text:
-                    continue
-                low = text.lower()
-                if not all(term in low for term in terms):
-                    continue
-                results[key] = {"entry": entry, "score": 8.0, "via": "content"}
-                if len(results) >= need * 3:
-                    break
+            with ThreadPoolExecutor(max_workers=6) as workers:
+                for offset in range(0, min(len(entries), self.MAX_CONTENT_FILES), 24):
+                    if time.perf_counter() > deadline or len(results) >= need * 3:
+                        break
+                    group = [e for e in entries[offset:offset+24] if e["path_str"] not in results]
+                    for entry, text in zip(group, workers.map(_html_text, [e["path"] for e in group])):
+                        content_scanned += 1
+                        low = text.lower()
+                        if all(term in low for term in terms):
+                            results[entry["path_str"]] = {"entry": entry, "score": 8.0, "via": "content"}
         deadline_reached = time.perf_counter() > deadline
         # Build the response with snippets (read at most `limit` pages for text).
         ordered = sorted(results.values(), key=lambda hit: (-hit["score"], hit["entry"]["title"]))
@@ -769,6 +766,10 @@ class _HelpIndex:
         output = []
         for hit in page:
             entry = hit["entry"]
+            if not entry["path"].is_file():
+                continue
+            if entry["kind"] != "model_doc":
+                entry = dict(entry, title=_html_title(entry["path"]) or entry["title"])
             snippet = self._snippet(entry, terms)
             output.append({
                 "title": entry["title"],
@@ -824,7 +825,7 @@ class _HelpIndex:
                             "COMSOL installation."}
         if not build and self._entries is None:
             return {"available": True, "doc_root": str(root), "indexed": False,
-                    "note": "the title index is built on the first docs_search(scope='help')"}
+                    "note": "the filename and model title index is built on the first docs_search(scope='help')"}
         try:
             entries = self._ensure()
         except ComsolMCPError as exc:

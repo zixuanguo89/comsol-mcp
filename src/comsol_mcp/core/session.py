@@ -133,12 +133,19 @@ class SessionManager:
                     if self._server is not None and self._server.running():
                         pass  # reuse existing server
                     else:
+                        options = {}
+                        prefs = os.getenv("COMSOL_MCP_PREFSDIR")
+                        if prefs:
+                            directory = Path(prefs).expanduser().resolve()
+                            directory.mkdir(parents=True, exist_ok=True)
+                            options["arguments"] = ["-prefsdir", str(directory)]
                         self._server = mph.Server(
                             cores=cores,
                             version=version,
                             port=port,
                             multi=self.settings.server_multi,
                             timeout=self.settings.start_timeout,
+                            **options,
                         )
                     if self._client is None:
                         self._client = mph.Client(version=version, port=self._server.port,

@@ -213,6 +213,36 @@ def register(server, app: App) -> None:  # noqa: C901 - many small tools
 
         return run_tool(_run, context=f"Setting properties on plots/{plotgroup}")
 
+    def plot_set_selection(plotgroup: str, feature: str, *,
+                           entities: list[int] | None = None,
+                           named: str | None = None,
+                           all_entities: bool = False,
+                           model: str | None = None) -> str:
+        """Restrict a plot feature to specific geometry entities.
+
+        Plot features default to "all entities".  For a 3D view that must show
+        something inside a transparent outer volume, the opaque surface plot has
+        to be limited to its own boundaries -- otherwise it hides the interior
+        and every animation frame looks identical.
+
+        Args:
+            plotgroup: plot group tag, e.g. "pg3d".
+            feature: plot feature tag inside the group, e.g. "surf1".
+            entities: 1-based entity numbers (see geom_entity_info).
+            named: component-level named selection tag (alternative to entities).
+            all_entities: select every entity again (COMSOL default).
+            model: model name/tag (None = current model).
+
+        Example:
+            plot_set_selection("pg3d", "surf1", entities=[4, 5, 6, 7])
+        """
+        def _run():
+            m = app.models.get(model)
+            return plotting.set_plot_selection(m, plotgroup, feature,
+                                               entities=entities, named=named,
+                                               all_entities=all_entities)
+        return run_tool(_run, context=f"Selecting entities for plots/{plotgroup}/{feature}")
+
     def plot_properties(plotgroup: str, feature: str | None = None,
                         model: str | None = None) -> str:
         """Read all properties of a plot group or plot feature (JSON).
@@ -461,6 +491,7 @@ def register(server, app: App) -> None:  # noqa: C901 - many small tools
     add_tool(server, plot_group_create)
     add_tool(server, plot_add_feature)
     add_tool(server, plot_set_properties)
+    add_tool(server, plot_set_selection)
     add_tool(server, plot_properties)
     add_tool(server, plot_remove)
     add_tool(server, plot_attach_dataset)

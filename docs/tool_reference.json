@@ -1,8 +1,8 @@
 {
- "generated_at": "2026-12-06 11:23:52 +0800",
+ "generated_at": "2026-12-09 15:26:53 +0800",
  "generator": "scripts/gen_tool_reference.py",
  "server": "comsol-mcp",
- "tool_count": 274,
+ "tool_count": 275,
  "domains": [
   {
    "id": "session_",
@@ -273,11 +273,12 @@
     "plot_remove",
     "plot_run",
     "plot_set_properties",
+    "plot_set_selection",
     "plot_types",
     "visual_view_animation",
     "visual_view_image"
    ],
-   "count": 15
+   "count": 16
   },
   {
    "id": "animation",
@@ -8604,7 +8605,7 @@
   "model_create": {
    "name": "model_create",
    "title": null,
-   "description": "Create a new empty COMSOL model with a component and a geometry sequence.\n\nArgs:\n    name: model name (None = automatic \"Model N\").\n    dimension: geometry dimension: 3 (3D), 2 (2D), 1 (1D), or 2 with\n        ``dimension=2`` plus axisymmetric handled by physics setup.\n    component: component tag (default comp1).\n    geometry: geometry sequence tag (default geom1).",
+   "description": "Create a new empty COMSOL model with a component and a geometry sequence.\n\nArgs:\n    name: model name (None = automatic \"Model N\").\n    dimension: geometry dimension: 3 (3D), 2 (2D) or 1 (1D).\n    component: component tag (default comp1).\n    geometry: geometry sequence tag (default geom1).\n    axisymmetric: mark a 2D geometry as axisymmetric (r-z formulation,\n        the r=0 edge is the symmetry axis).  Use this instead of creating\n        a second geometry when the model is 2D axisymmetric.",
    "parameters": {
     "properties": {
      "name": {
@@ -8633,6 +8634,11 @@
       "default": "geom1",
       "title": "Geometry",
       "type": "string"
+     },
+     "axisymmetric": {
+      "default": false,
+      "title": "Axisymmetric",
+      "type": "boolean"
      }
     },
     "title": "model_createArguments",
@@ -9483,7 +9489,7 @@
   "phys_add": {
    "name": "phys_add",
    "title": null,
-   "description": "Add a physics interface to a component (e.g. HeatTransfer, SolidMechanics).\n\nThe interface type is validated against the COMSOL 6.4 catalog; an\nunknown type returns close matches. The target geometry's space\ndimension is checked as well (e.g. LaminarFlow needs 2D/3D).\n\nArgs:\n    type: catalog interface type, e.g. \"HeatTransfer\", \"SolidMechanics\",\n          \"LaminarFlow\", \"Electrostatics\", \"PressureAcoustics\",\n          \"ElectromagneticWavesFrequencyDomain\", \"DilutedSpecies\".\n          Tag prefixes (\"ht\") and descriptions are accepted too.\n    tag: interface tag (None = catalog default prefix + number, e.g. \"ht\").\n    label: optional display label (e.g. \"Heat Transfer in Solids\").\n    geom: target geometry tag (None = first geometry of the component).\n    component: component tag (None = first component).\n    extra_dims: optional extra-dimension tags for reduced models.\n    model: model name/tag (None = current model).",
+   "description": "Add a physics interface or multiphysics interface to a component.\n\nThe type is first looked up in the COMSOL 6.4 catalog (949 interfaces).\nTypes outside the catalog are still attempted, so multiphysics\ninterfaces/couplings that COMSOL only exposes at runtime also work:\n``FluidStructureInteraction`` (creates spf + solid + moving mesh),\n``NonIsothermalFlow``, ``TwoPhaseFlowPhaseField`` (needs LaminarFlow and\nPhaseField to exist first), ``TwoPhaseFlowLevelSet``, ...\n\nArgs:\n    type: catalog interface type, e.g. \"HeatTransfer\", \"SolidMechanics\",\n          \"LaminarFlow\", \"Electrostatics\", \"PressureAcoustics\",\n          \"ElectromagneticWavesFrequencyDomain\", \"DilutedSpecies\",\n          or a multiphysics interface such as \"FluidStructureInteraction\".\n          Tag prefixes (\"ht\") and descriptions are accepted too.\n    tag: interface tag (None = catalog default prefix + number, e.g. \"ht\").\n    label: optional display label (e.g. \"Heat Transfer in Solids\").\n    geom: target geometry tag (None = first geometry of the component).\n    component: component tag (None = first component).\n    extra_dims: optional extra-dimension tags for reduced models.\n    model: model name/tag (None = current model).",
    "parameters": {
     "properties": {
      "type": {
@@ -9578,7 +9584,7 @@
   "phys_add_bc": {
    "name": "phys_add_bc",
    "title": null,
-   "description": "Create a boundary/domain condition through a friendly alias.\n\nAliases map to the real COMSOL feature type and property names, and pre-set\nany required switches (e.g. convection sets HeatFluxType=ConvectiveHeatFlux,\nradiation sets epsilon_rad_mat=userdef). If ``bc`` is not a known alias it\nmay still be a raw COMSOL feature type valid for that interface.\n\nVerified aliases by interface type:\n  HeatTransfer: temperature(T0), heat_flux(q0_input), convection(h,Text),\n    radiation(epsilon_rad,Tamb), heat_source(Q0), initial(Tinit), insulation;\n  SolidMechanics: fixed, prescribed_displacement(U0 vector),\n    roller, boundary_load(F), body_load(F), initial(u);\n  LaminarFlow: inlet(U0in), outlet(p0), wall, symmetry, volume_force(F), initial;\n  Electrostatics: ground, electric_potential(V0), surface_charge(rhoqs),\n    space_charge(rhoq), zero_charge, initial(V);\n  ConductiveMedia (electric currents): terminal(TerminalType,V0,I0), ground,\n    electric_potential(V0), normal_current_density(nJ), initial(V2);\n  PressureAcoustics: sound_hard, sound_soft, normal_velocity(nvel),\n    impedance(Zn), pressure(p0), initial(p2);\n  ElectromagneticWavesFrequencyDomain: pec, pmc, port(PortName,Pin),\n    scattering(IncidentField), initial(E);\n  DilutedSpecies: concentration(c0), inflow(c0), outflow, no_flux,\n    reactions(R_c), initial(initc).\n\nArgs:\n    interface: interface tag/label/type (e.g. \"ht\").\n    bc: alias name (e.g. \"temperature\") or a raw COMSOL feature type.\n    selection: entity list, \"all\", or a named-selection tag.\n    named_selection: named selection tag to assign.\n    all_entities: select all entities of the condition's dimension.\n    properties: property values using real COMSOL names or documented\n                aliases, e.g. {\"T0\": \"400[K]\"} or {\"T\": \"400[K]\"}.\n    tag: new feature tag (None = auto).\n    label: optional display label.\n    entity_dim: override the entity dimension (3=domains, 2=boundaries).\n    model: model name/tag (None = current model).",
+   "description": "Create a boundary/domain condition through a friendly alias.\n\nAliases map to the real COMSOL feature type and property names, and pre-set\nany required switches (e.g. convection sets HeatFluxType=ConvectiveHeatFlux,\nradiation sets epsilon_rad_mat=userdef). If ``bc`` is not a known alias it\nmay still be a raw COMSOL feature type valid for that interface.\n\nVerified aliases by interface type:\n  HeatTransfer: temperature(T0), heat_flux(q0_input), convection(h,Text),\n    radiation(epsilon_rad,Tamb), heat_source(Q0), initial(Tinit), insulation;\n  SolidMechanics: fixed, prescribed_displacement(Direction+U0 vector),\n    roller, initial(u), and three load types:\n    boundary_load with F/load = per-area traction [N/m^2] (ForceArea +\n    forceReferenceArea), total_force/force = total force [N] (TotalForce +\n    force), pressure/p = normal pressure [Pa] (FollowerPressure +\n    pressure); pressure_load(p) = normal pressure shortcut;\n    body_load with F/load = per-volume force [N/m^3] (ForceVolume +\n    forceReferenceVolume) or total_force/force = total force [N];\n    note: on a COMSOL BoundaryLoad/BodyLoad the property \"F\" is only the\n    DERIVED resultant force - it does not apply a load, so these aliases\n    write the real input properties instead;\n  LaminarFlow: inlet(U0in), outlet(p0), wall, symmetry, volume_force(F), initial;\n  Electrostatics: ground, electric_potential(V0), surface_charge(rhoqs),\n    space_charge(rhoq), zero_charge, initial(V);\n  ConductiveMedia (electric currents): terminal(TerminalType,V0,I0), ground,\n    electric_potential(V0), normal_current_density(nJ), initial(V2);\n  PressureAcoustics: sound_hard, sound_soft, normal_velocity(nvel),\n    impedance(Zn), pressure(p0), initial(p2);\n  ElectromagneticWavesFrequencyDomain: pec, pmc, port(PortName,Pin),\n    scattering(IncidentField), initial(E);\n  DilutedSpecies: concentration(c0), inflow(c0), outflow, no_flux,\n    reactions(R_c), initial(initc).\n\nArgs:\n    interface: interface tag/label/type (e.g. \"ht\").\n    bc: alias name (e.g. \"temperature\") or a raw COMSOL feature type.\n    selection: entity list, \"all\", or a named-selection tag.\n    named_selection: named selection tag to assign.\n    all_entities: select all entities of the condition's dimension.\n    properties: property values using real COMSOL names or documented\n                aliases, e.g. {\"T0\": \"400[K]\"} or {\"T\": \"400[K]\"}.\n    tag: new feature tag (None = auto).\n    label: optional display label.\n    entity_dim: override the entity dimension (3=domains, 2=boundaries).\n    model: model name/tag (None = current model).",
    "parameters": {
     "properties": {
      "interface": {
@@ -11216,6 +11222,75 @@
      "properties"
     ],
     "title": "plot_set_propertiesArguments",
+    "type": "object"
+   },
+   "output_schema": null,
+   "domain": "plots"
+  },
+  "plot_set_selection": {
+   "name": "plot_set_selection",
+   "title": null,
+   "description": "Restrict a plot feature to specific geometry entities.\n\nPlot features default to \"all entities\".  For a 3D view that must show\nsomething inside a transparent outer volume, the opaque surface plot has\nto be limited to its own boundaries -- otherwise it hides the interior\nand every animation frame looks identical.\n\nArgs:\n    plotgroup: plot group tag, e.g. \"pg3d\".\n    feature: plot feature tag inside the group, e.g. \"surf1\".\n    entities: 1-based entity numbers (see geom_entity_info).\n    named: component-level named selection tag (alternative to entities).\n    all_entities: select every entity again (COMSOL default).\n    model: model name/tag (None = current model).\n\nExample:\n    plot_set_selection(\"pg3d\", \"surf1\", entities=[4, 5, 6, 7])",
+   "parameters": {
+    "properties": {
+     "plotgroup": {
+      "title": "Plotgroup",
+      "type": "string"
+     },
+     "feature": {
+      "title": "Feature",
+      "type": "string"
+     },
+     "entities": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "integer"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Entities"
+     },
+     "named": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Named"
+     },
+     "all_entities": {
+      "default": false,
+      "title": "All Entities",
+      "type": "boolean"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Model"
+     }
+    },
+    "required": [
+     "plotgroup",
+     "feature"
+    ],
+    "title": "plot_set_selectionArguments",
     "type": "object"
    },
    "output_schema": null,

@@ -1452,6 +1452,38 @@ def solution_sequence_info(model: Any, solution_tag: str) -> dict:
     return info
 
 
+def _dataset_solution_tag(container: Any, tag: str, depth: int = 0) -> str | None:
+    """Resolve the solution tag of a dataset, following derived-dataset sources.
+
+    Derived datasets (Revolve2D, Extrude2D, Mirror3D, CutPlane, ...) do not carry
+    a ``solution`` property of their own -- they inherit it from the dataset they
+    were built on (``data``).  Without this walk, animating a 3D revolution of a
+    2D axisymmetric transient solution is rejected as "not time-dependent".
+    """
+    if depth > 8:
+        return None
+    node = _get_child(container, tag)
+    if node is None:
+        return None
+    for prop in ("solution", "solutions"):
+        try:
+            value = jstr(node.getString(prop)) or None
+        except Exception:
+            value = None
+        if value:
+            return value
+    for prop in ("data", "dataset", "source"):
+        try:
+            parent = jstr(node.getString(prop)) or None
+        except Exception:
+            parent = None
+        if parent and parent != tag:
+            resolved = _dataset_solution_tag(container, parent, depth + 1)
+            if resolved:
+                return resolved
+    return None
+
+
 def plotgroup_animation_info(model: Any, plotgroup: str) -> dict:
     """Describe how a plot group can be animated (dataset, solution, frame mode).
 
@@ -1473,12 +1505,7 @@ def plotgroup_animation_info(model: Any, plotgroup: str) -> dict:
     solution_tag = None
     solution_info: dict = {}
     if dataset:
-        try:
-            dataset_node = _get_child(plotting.results(model).dataset(), dataset)
-            if dataset_node is not None:
-                solution_tag = jstr(dataset_node.getString("solution")) or None
-        except Exception:
-            solution_tag = None
+        solution_tag = _dataset_solution_tag(plotting.results(model).dataset(), dataset)
     if solution_tag:
         solution_info = solution_sequence_info(model, solution_tag)
     solnums: list[int] = []
@@ -1540,6 +1567,32 @@ def detect_frame_mode(info: dict) -> str:
 # ---------------------------------------------------------------------------
 # COMSOL: per-frame rendering (custom pipeline)
 # ---------------------------------------------------------------------------
+
+def _validate_requested_times(times: Sequence[Any], info: dict) -> None:
+    """Reject numeric samples beyond actual stored transient solutions before rendering.
+
+    Keep symbolic/unit-bearing COMSOL expressions for the engine to evaluate.
+    Never infer time limits from frequency, sweep or eigenvalue sequences.
+    """
+    if info.get("solution_kind") != "transient":
+        return
+    stored = info.get("values") or []
+    if not stored:
+        raise ExportError("The transient solution has no stored time values.",
+                          hint="Complete the transient solve before rendering.")
+    lower, upper = min(float(v) for v in stored), max(float(v) for v in stored)
+    tolerance = max(1.0, abs(lower), abs(upper))*1e-10
+    for value in times:
+        try:
+            t = float(value)
+        except (TypeError, ValueError):
+            continue
+        if not math.isfinite(t) or t < lower-tolerance or t > upper+tolerance:
+            raise ExportError(f"Requested time {value!r} lies outside the stored "
+                              f"transient solution [{lower:g}, {upper:g}].",
+                              hint="Check job_status and result_solution_values; "
+                                   "do not render beyond the last solved time.")
+
 
 def _select_frame(plot_group_node: Any, prop: str | None, value: Any,
                   *, plotgroup: str, context: str = "") -> None:
@@ -1724,6 +1777,8 @@ def capture_frames(model: Any, plotgroup: str, *, directory: str | Path | None =
                 f"No transient time values available for plot group '{plotgroup}'.",
                 hint="Run the transient study first, or pass times=[...] explicitly.",
             )
+        if times is not None:
+            _validate_requested_times(values, info)
         selectors = [("t", _format_number(value)) for value in values]
         selector_kind = "time"
         display_values = values

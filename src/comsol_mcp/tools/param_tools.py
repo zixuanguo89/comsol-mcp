@@ -4,7 +4,26 @@ from __future__ import annotations
 
 from typing import Any
 
+from ..errors import ComsolMCPError
 from .common import App, add_tool, run_tool
+
+
+def _variable_node(jm):
+    """Return the first global ``Variables`` node, creating ``var1`` if needed.
+
+    ``model.variable()`` is the *list* of Variables features; values live on a
+    node (``model.variable("var1")``), not on the list.
+    """
+    container = jm.variable()
+    tags: list[str] = []
+    try:
+        tags = [str(t) for t in container.tags()]
+    except Exception:
+        tags = []
+    if not tags:
+        container.create("var1")
+        tags = ["var1"]
+    return jm.variable(tags[0])
 
 
 def register(server, app: App) -> None:
@@ -130,7 +149,8 @@ def register(server, app: App) -> None:
         """Define a global variable expression (``name = expression``)."""
         def _set():
             m = _model(model)
-            m.java.variable().set(name, expression)
+            node = _variable_node(m.java)
+            node.set(str(name), str(expression))
             return {"ok": True, "name": name, "expression": expression}
         return run_tool(_set, context="variable_set")
 
@@ -139,7 +159,14 @@ def register(server, app: App) -> None:
         def _list():
             m = _model(model)
             container = m.java.variable()
-            names = [str(n) for n in container.varnames()]
+            names: list[str] = []
+            try:
+                for tag in [str(t) for t in container.tags()]:
+                    node = m.java.variable(tag)
+                    for name in [str(n) for n in node.varnames()]:
+                        names.append(name)
+            except Exception:
+                names = [str(n) for n in container.varnames()]
             values = {}
             for name in names:
                 try:
@@ -153,7 +180,8 @@ def register(server, app: App) -> None:
         """Remove a global variable."""
         def _remove():
             m = _model(model)
-            m.java.variable().remove(name)
+            node = _variable_node(m.java)
+            node.remove(str(name))
             return {"ok": True, "removed": name}
         return run_tool(_remove, context="variable_remove")
 
@@ -178,20 +206,40 @@ def register(server, app: App) -> None:
         """
         def _create():
             m = _model(model)
-            comp = m.java.component("comp1")
+            jm = m.java
+            comp_tags = [str(t) for t in jm.component().tags()]
+            comp = jm.component(comp_tags[0])
             container = comp.selection()
             sel = container.create(name, kind)
             from ..core.tree import jcast
+            # The entity dimension must be bound through geom(tag, dim); a
+            # "entitydim" property does not exist and silently leaves the
+            # selection at the default dimension (2 = boundaries in 3D, which
+            # then makes boundary selections fail with "illegal entity number").
+            geom_tag = str(geometry)
+            if geom_tag not in [str(t) for t in comp.geom().tags()]:
+                geom_tags = [str(t) for t in comp.geom().tags()]
+                if geom_tags:
+                    geom_tag = geom_tags[0]
             try:
-                sel.set("entitydim", jcast(int(entity_dim)))
+                sel.geom(geom_tag, jcast(int(entity_dim)))
             except Exception:
-                pass
-            if entities is not None:
                 try:
-                    sel.set("entities", jcast([int(e) for e in entities]))
+                    sel.set("entitydim", jcast(int(entity_dim)))
                 except Exception:
-                    # Some selection types expose set() with an int array argument directly.
-                    sel.set(jcast([int(e) for e in entities]))
+                    pass
+            if entities is not None:
+                ids = [int(e) for e in entities]
+                if not ids:
+                    raise ComsolMCPError(
+                        f"Selection '{name}' was given an empty entity list.",
+                        hint=("Pass at least one entity number (geom_entity_info lists them) "
+                              "or omit 'entities' to keep the default selection."),
+                        code="empty_selection")
+                try:
+                    sel.set(jcast(ids))
+                except Exception:
+                    sel.set("entities", jcast(ids))
             for key, value in (properties or {}).items():
                 sel.set(key, jcast(value))
             return {"ok": True, "name": name, "type": kind, "entity_dim": entity_dim,

@@ -10,7 +10,7 @@ from .. import catalog
 from ..config import settings as current_settings
 from .common import App, add_tool, dumps, run_tool
 
-INSTRUCTIONS = """# COMSOL Multiphysics MCP (273 tools, COMSOL 6.x)
+INSTRUCTIONS = """# COMSOL Multiphysics MCP (COMSOL 6.x)
 
 This server drives the locally installed COMSOL Multiphysics through its Java
 client API: full model building (geometry, materials, physics, multiphysics,
@@ -91,7 +91,7 @@ def register(server, app: App) -> None:
         except Exception:
             pass
         data = {
-            "server": {"name": "comsol-mcp", "version": "1.0.0", "tool_count": tool_count,
+            "server": {"name": "comsol-mcp", "version": "1.1.0", "tool_count": tool_count,
                        "tool_profile": settings.tool_profile, "tool_domains": dict(sorted(domains.items()))},
             "session": app.session.status(),
             "licensed_modules_hint": "call session_start then session_status to list licensed products",
@@ -232,7 +232,7 @@ def register(server, app: App) -> None:
     def server_info() -> str:
         """Return server version, settings paths and workspace layout."""
         settings = app.settings
-        return dumps({"ok": True, "version": "1.0.0",
+        return dumps({"ok": True, "version": "1.1.0",
                       "workdir": settings.workdir,
                       "artifact_root": settings.artifact_root,
                       "model_root": settings.model_root,
